@@ -711,4 +711,22 @@ export const tasks: Task[] = [
     title: 'Ревью и рефакторинг ProfilePage',
     category: 'review',
   },
+  {
+    id: 'unwrap-response',
+    title: 'Распаковка ответа API — unwrapResponse',
+    command: 'node src/tasks/js-basics/unwrap-response/unwrapResponse.ts',
+    category: 'js-basics',
+  },
+  {
+    id: 'group-arr',
+    title: 'Группировка массива по ключу — groupArr',
+    command: 'node src/tasks/js-basics/group-arr/groupArr.ts',
+    category: 'js-basics',
+  },
+  {
+    id: 'get-unic-arr',
+    title: 'Уникальные значения массива без Set — getUnicArr',
+    command: 'node src/tasks/js-basics/get-unic-arr/getUnicArr.ts',
+    category: 'js-basics',
+  },
 ]

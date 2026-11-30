@@ -10,6 +10,12 @@ export default defineConfig([
     'dist',
     'src/tasks/review/refactor-11-reverse-list/{,starter/}App.tsx',
     // Original interview snippets are deliberately not application code.
+    'src/tasks/js-basics/unwrap-response/unwrapResponse.ts',
+    'src/tasks/js-basics/unwrap-response/starter/unwrapResponse.ts',
+    'src/tasks/js-basics/group-arr/groupArr.ts',
+    'src/tasks/js-basics/group-arr/starter/groupArr.ts',
+    'src/tasks/js-basics/get-unic-arr/getUnicArr.ts',
+    'src/tasks/js-basics/get-unic-arr/starter/getUnicArr.ts',
     'src/tasks/review/refactor-07-memo-toggle/Refactor07Task.tsx',
     'src/tasks/review/refactor-07-memo-toggle/starter/Refactor07Task.tsx',
     'src/tasks/review/refactor-08-window-event/Refactor08Task.tsx',
