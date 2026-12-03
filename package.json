@@ -1,5 +1,5 @@
 {
-  "name": "crypto-table",
+  "name": "my-react-sandbox",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "task:new": "node scripts/create-task.mjs"
+    "task:new": "node scripts/create-task.mjs",
+    "check:tasks": "node scripts/check-task-structure.mjs",
+    "test": "node --test scripts/task-paths.test.mjs"
   },
   "dependencies": {
     "react": "^19.2.5",
@@ -28,5 +30,9 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "vite": "^8.0.10"
+  },
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=22.13.0"
   }
 }

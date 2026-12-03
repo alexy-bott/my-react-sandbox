@@ -1,7 +1,8 @@
-import {mkdir, rm, writeFile} from 'node:fs/promises'
-import {dirname, join, resolve, extname, relative} from 'node:path'
+import {lstat, mkdir, realpath, rm, writeFile} from 'node:fs/promises'
+import {basename, dirname, extname, join, relative, resolve} from 'node:path'
 import {createInterface} from 'node:readline/promises'
 import {fileURLToPath} from 'node:url'
+import {ensureSafeParentDirectory, isPathInside, resolveTaskDirectory} from './task-paths.mjs'
 
 const templates = [
   {group: 'components', title: 'Создание компонента', file: 'Component.tsx'},
@@ -74,9 +75,38 @@ function createSlug(title) {
   )
 }
 
+async function getCategoryRoot(group) {
+  const realProjectRoot = await realpath(projectRoot)
+  const tasksInfo = await lstat(tasksRoot)
+
+  if (tasksInfo.isSymbolicLink() || !tasksInfo.isDirectory()) {
+    throw new Error('Каталог src/tasks должен быть обычной папкой.')
+  }
+
+  const realTasksRoot = await realpath(tasksRoot)
+  if (!isPathInside(realProjectRoot, realTasksRoot) || realTasksRoot === realProjectRoot) {
+    throw new Error('Каталог src/tasks находится вне корня проекта.')
+  }
+
+  const categoryPath = join(realTasksRoot, group)
+  const categoryInfo = await lstat(categoryPath)
+
+  if (categoryInfo.isSymbolicLink() || !categoryInfo.isDirectory()) {
+    throw new Error('Каталог выбранной категории должен быть обычной папкой.')
+  }
+
+  const categoryRoot = await realpath(categoryPath)
+  if (!isPathInside(realTasksRoot, categoryRoot) || categoryRoot === realTasksRoot) {
+    throw new Error('Каталог категории находится вне src/tasks.')
+  }
+
+  return {projectRoot: realProjectRoot, categoryRoot}
+}
+
 async function main() {
   const input = createInterface({input: process.stdin, output: process.stdout})
   const lines = input[Symbol.asyncIterator]()
+
   async function ask(prompt) {
     process.stdout.write(prompt + '\n> ')
     const line = await lines.next()
@@ -88,7 +118,7 @@ async function main() {
     let title = ''
     while (!title) title = await ask('Название задачи')
 
-    templates.forEach((template, i) => console.log(`${i + 1}. ${template.title}`))
+    templates.forEach((template, i) => console.log((i + 1) + '. ' + template.title))
     let template
     while (!template) {
       const choice = await ask('Номер шаблона')
@@ -107,10 +137,13 @@ async function main() {
     const suggestedFile = separateDemo ? 'useExample.ts' : template.file
     let fileName
     while (!fileName) {
-      const name = (await ask(`Рабочий файл [${suggestedFile}]`)) || suggestedFile
-      if (/^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.[a-z0-9]+$/iu.test(name) &&
-          !/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|solution)\./i.test(name) &&
-          !/^(task|hint)\.md$/i.test(name) && !(separateDemo && /^demo\.tsx$/i.test(name))) {
+      const name = (await ask('Рабочий файл [' + suggestedFile + ']')) || suggestedFile
+      if (
+        /^[\p{L}\p{N}_-][\p{L}\p{N}_.-]*\.[a-z0-9]+$/iu.test(name) &&
+        !/^(con|prn|aux|nul|com[1-9]|lpt[1-9]|solution)\./i.test(name) &&
+        !/^(task|hint)\.md$/i.test(name) &&
+        !(separateDemo && /^demo\.tsx$/i.test(name))
+      ) {
         fileName = name
       } else {
         console.log('Введите имя с расширением, которое не занято шаблоном.')
@@ -118,40 +151,64 @@ async function main() {
     }
 
     const suggested = join(tasksRoot, template.group, createSlug(title))
-    const choice = await ask(`Папка новой задачи [${relative(projectRoot, suggested)}]. Можно указать свой путь.`)
-    const base = choice ? resolve(projectRoot, choice) : suggested
-    await mkdir(dirname(base), {recursive: true})
+    const choice = await ask(
+      'Папка новой задачи [' + relative(projectRoot, suggested) + ']. Можно указать относительный путь внутри выбранной категории.',
+    )
+    const {projectRoot: safeProjectRoot, categoryRoot} = await getCategoryRoot(template.group)
+    const targetDirectory = resolveTaskDirectory({
+      projectRoot: safeProjectRoot,
+      groupRoot: categoryRoot,
+      choice,
+      defaultName: createSlug(title),
+    })
+    const parentDirectory = await ensureSafeParentDirectory(categoryRoot, dirname(targetDirectory))
+    const base = join(parentDirectory, basename(targetDirectory))
+
     let directory = base
     let suffix = 2
+
     while (true) {
       try {
         await mkdir(directory)
         break
       } catch (error) {
         if (error.code !== 'EEXIST') throw error
-        if (choice) throw new Error(`Путь уже занят: ${directory}. Выберите новую папку.`)
+        if (choice) throw new Error('Путь уже занят: ' + directory + '. Выберите новую папку.')
         directory = base + '-' + suffix++
       }
     }
 
-    const solution = 'solution' + extname(fileName)
     try {
       await mkdir(join(directory, 'starter'))
+      const solution = 'solution' + extname(fileName)
       const files = [fileName, join('starter', fileName), solution]
       if (separateDemo) files.push('Demo.tsx')
-      for (const file of files) await writeFile(join(directory, file), '', {flag: 'wx'})
+
+      for (const file of files) {
+        await writeFile(join(directory, file), '', {flag: 'wx'})
+      }
+
       const sections = [
-        '# ' + title, '**' + template.title + '**',
+        '# ' + title,
+        '**' + template.title + '**',
         'Открой [' + fileName + '](./' + fileName + ').',
-        '## Задание', '## Как проверить',
+        '## Задание',
+        '## Как проверить',
       ]
       if (separateDemo) sections.push('Демонстрация — [Demo.tsx](./Demo.tsx).')
-      sections.push('После самостоятельной работы сравни с [решением](./' + solution + '). Для новой попытки возьми [стартовую копию](./starter/' + fileName + ').')
-      await writeFile(join(directory, 'task.md'), sections.join('\n\n') + '\n', {flag:'wx'})
+      sections.push(
+        'После самостоятельной работы сравни с [решением](./' +
+          solution +
+          '). Для новой попытки возьми [стартовую копию](./starter/' +
+          fileName +
+          ').',
+      )
+      await writeFile(join(directory, 'task.md'), sections.join('\n\n') + '\n', {flag: 'wx'})
     } catch (error) {
-      await rm(directory, {recursive: true, force: true})
+      await rm(directory, {recursive: true, force: true}).catch(() => {})
       throw error
     }
+
     console.log('Создан черновик: ' + join(directory, 'task.md'))
     console.log('Заполни условие и рабочий файл, обнови starter/ и подготовь ответ. Готовую задачу можно подключить к каталогу.')
   } finally {
@@ -159,7 +216,7 @@ async function main() {
   }
 }
 
-main().catch(error => {
+main().catch((error) => {
   console.error('Ошибка: ' + error.message)
   process.exitCode = 1
 })

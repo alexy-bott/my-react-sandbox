@@ -474,6 +474,11 @@ export const tasks: Task[] = [
     category: 'review',
   },
   {
+    id: 'server-date-review/review-46',
+    title: 'Ревью даты, ширины и счётчика · №46',
+    category: 'review',
+  },
+  {
     id: 'refactor-02-buggy-todo',
     title: 'Рефакторинг 02: BuggyTodo: загрузка и выполненные дела',
     category: 'review',
