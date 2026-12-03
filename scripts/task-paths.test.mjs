@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
+import {existsSync, rmSync} from 'node:fs'
+import {randomUUID} from 'node:crypto'
 import {mkdtemp, mkdir, realpath, rm, symlink} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {join, resolve} from 'node:path'
+import {dirname, join, resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {ensureSafeParentDirectory, resolveTaskDirectory} from './task-paths.mjs'
 
@@ -106,4 +110,38 @@ test('rejects a symbolic link in the parent path', async (t) => {
     ensureSafeParentDirectory(group, join(link, 'task')),
     /символическую ссылку/,
   )
+})
+
+
+test('task:new creates a task inside the chosen category', () => {
+  const scriptDirectory = dirname(fileURLToPath(import.meta.url))
+  const repoRoot = resolve(scriptDirectory, '..')
+  const generatorPath = join(scriptDirectory, 'create-task.mjs')
+  const folderName = '__generator-smoke-' + randomUUID()
+  const taskDirectory = join(repoRoot, 'src', 'tasks', 'hooks', folderName)
+  const input = [
+    'Generator smoke test',
+    '3',
+    'useExample.ts',
+    'src/tasks/hooks/' + folderName,
+  ].join('\n') + '\n'
+
+  assert.equal(existsSync(taskDirectory), false)
+
+  try {
+    const result = spawnSync(process.execPath, [generatorPath], {
+      cwd: repoRoot,
+      input,
+      encoding: 'utf8',
+      timeout: 10000,
+    })
+
+    assert.equal(result.status, 0, (result.stdout || '') + '\n' + (result.stderr || ''))
+    assert.ok(existsSync(join(taskDirectory, 'task.md')))
+    assert.ok(existsSync(join(taskDirectory, 'useExample.ts')))
+    assert.ok(existsSync(join(taskDirectory, 'starter', 'useExample.ts')))
+    assert.ok(existsSync(join(taskDirectory, 'solution.ts')))
+  } finally {
+    rmSync(taskDirectory, {recursive: true, force: true})
+  }
 })
