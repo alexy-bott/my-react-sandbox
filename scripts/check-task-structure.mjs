@@ -88,6 +88,32 @@ function relativeLabel(path) {
   return relative(projectRoot, path).split(sep).join('/')
 }
 
+async function checkStarterWorkingFiles(taskDirectory, starterDirectory, label) {
+  const starterFiles = await walkFiles(starterDirectory)
+
+  for (const starterFile of starterFiles) {
+    const workingPath = relative(starterDirectory, starterFile)
+    const candidates = [
+      join(taskDirectory, workingPath),
+      join(taskDirectory, 'attempts', 'current', workingPath),
+    ]
+    const hasWorkingFile = candidates.some(
+      (candidate) => existsSync(candidate) && statSync(candidate).isFile(),
+    )
+
+    if (!hasWorkingFile) {
+      report(
+        label +
+          ': для ' +
+          relativeLabel(starterFile) +
+          ' не найден соответствующий рабочий файл рядом с task.md или в attempts/current/.',
+      )
+    }
+  }
+
+  return starterFiles.length
+}
+
 async function checkMarkdownLinks(markdownPath) {
   const content = await readFile(markdownPath, 'utf8')
   const pattern = /!?\[[^\]]*\]\((<[^>]+>|[^)\s]+)(?:\s+["'][^"']*["'])?\)/g
@@ -185,7 +211,7 @@ async function main() {
       const starterDirectory = join(taskDirectory, 'starter')
       if (!existsSync(starterDirectory) || !statSync(starterDirectory).isDirectory()) {
         report(label + ' (' + id + '): отсутствует папка starter/.')
-      } else if ((await walkFiles(starterDirectory)).length === 0) {
+      } else if ((await checkStarterWorkingFiles(taskDirectory, starterDirectory, label + ' (' + id + ')')) === 0) {
         report(label + ' (' + id + '): папка starter/ пуста.')
       }
 
