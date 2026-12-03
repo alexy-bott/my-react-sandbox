@@ -173,7 +173,7 @@ async function main() {
         break
       } catch (error) {
         if (error.code !== 'EEXIST') throw error
-        if (choice) throw new Error('Путь уже занят: ' + directory + '. Выберите новую папку.')
+        if (choice) throw new Error('Путь уже занят: ' + directory + '. Выберите новую папку.', {cause: error})
         directory = base + '-' + suffix++
       }
     }

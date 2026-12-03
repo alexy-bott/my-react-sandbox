@@ -86,7 +86,7 @@ export async function ensureSafeParentDirectory(groupRoot, targetParent) {
 
       const info = await lstat(current)
       if (info.isSymbolicLink() || !info.isDirectory()) {
-        throw new Error('Не удалось безопасно создать родительскую папку задачи.')
+        throw new Error('Не удалось безопасно создать родительскую папку задачи.', {cause: error})
       }
     }
   }
