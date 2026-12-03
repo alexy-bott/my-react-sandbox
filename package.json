@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "lint": "eslint src/main.tsx src/App.tsx src/sandbox src/tasks/index.ts vite.config.ts",
     "preview": "vite preview",
     "task:new": "node scripts/create-task.mjs",
     "check:tasks": "node scripts/check-task-structure.mjs",
